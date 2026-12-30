@@ -26,15 +26,17 @@ async function playOnce(page: Page): Promise<void> {
   )?.rank;
   const chosen = rank ? playable.filter((c) => c.rank === rank).slice(0, format) : [];
   const play = page.getByRole('button', { name: /^(Jouer|Couper le carré)$/ });
+  // Every wait is short: these buttons disappear for good when the round ends meanwhile.
   try {
     for (const card of chosen)
       await page
         .locator(`[data-testid=hand] [data-card="${card.id}"]`)
         .click({ ...CORNER, timeout: 2000 });
-    if (chosen.length && (await play.isEnabled())) return await play.click({ timeout: 2000 });
+    if (chosen.length && (await play.isEnabled({ timeout: 2000 })))
+      return await play.click({ timeout: 2000 });
     if (chosen.length) await page.getByRole('button', { name: 'Effacer' }).click({ timeout: 2000 });
     const pass = page.getByRole('button', { name: 'Passer', exact: true });
-    if (await pass.isEnabled()) await pass.click({ timeout: 2000 });
+    if (await pass.isEnabled({ timeout: 2000 })) await pass.click({ timeout: 2000 });
   } catch {
     // The table changed under our feet (a bot cut, the trick cleared): try again next loop.
     const clear = page.getByRole('button', { name: 'Effacer' });
@@ -136,6 +138,8 @@ test('solo complet, classement, échanges puis manche suivante', async ({ page }
   await page.screenshot({ path: 'test-results/visual/results.png', fullPage: true });
   await page.getByRole('button', { name: 'Manche suivante' }).click();
   await expect(page.getByTestId('table')).toContainText('Manche 2');
+  // The exchange button only appears once the cards are dealt.
+  await expect(page.getByTestId('table')).not.toHaveAttribute('data-phase', 'dealing');
   const give = page.getByRole('button', { name: 'Donner mes cartes' });
   if (await give.isVisible().catch(() => false)) {
     const needed = (await page.getByTestId('hint').innerText()).includes('2 cartes') ? 2 : 1;
