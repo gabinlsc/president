@@ -1,398 +1,242 @@
-@import 'tailwindcss';
-
-/*
- * Design tokens, in the glsc.fr style: cream paper, black ink outlines, hard offset shadows and
- * flat, cheerful colours. One light theme only.
- */
-@theme {
-  --font-sans: 'Space Grotesk', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-display: 'Fredoka', 'Space Grotesk', system-ui, sans-serif;
-
-  --color-ink: #111111;
-  --color-ink-soft: #4a4a4a;
-  --color-cream: #fffdf0;
-  --color-paper: #ffffff;
-  --color-banana: #ffd84d;
-  --color-banana-soft: #fff3b8;
-  --color-mint: #7be0ad;
-  --color-mint-soft: #d9f7e7;
-  --color-lilac: #c3a6ff;
-  --color-sky: #8fd3ff;
-  --color-coral: #ff9478;
-  --color-peach: #ffc9a8;
-  --color-heart: #e0303a;
-  --color-muted: #e9e6d8;
-
-  --shadow-sm: 2px 2px 0 var(--color-ink);
-  --shadow-md: 4px 4px 0 var(--color-ink);
-  --shadow-lg: 6px 6px 0 var(--color-ink);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+/* Le Président : un salon rouge et or, les portraits officiels aux murs, une table au milieu.
+   Charte de glsc.fr (Onest, encre). Chaque composant porte ses propres styles. */
+@font-face {
+  font-family: 'Onest';
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('./assets/fonts/onest-latin-variable.woff2') format('woff2');
 }
 
-/* Sticker panels: white paper, thick ink outline, hard shadow. */
-@utility panel {
-  background-color: var(--color-paper);
-  border: 3px solid var(--color-ink);
-  box-shadow: var(--shadow-md);
-}
-@utility panel-lg {
-  background-color: var(--color-paper);
-  border: 4px solid var(--color-ink);
-  box-shadow: var(--shadow-lg);
+:root {
+  --ink: #16213f;
+  --muted: #47536e;
+  --paper: #fffdf8;
+  --shade: #e9e6e0;
+  --wall: #6b1e2c;
+  --wall-soft: #873546;
+  --wall-hover: #9b4657;
+  --stripe: #722230;
+  --on-wall: #fff4e6;
+  --on-wall-muted: #ecc9c5;
+  --gold: #e2b04e;
+  --light: #ffe9b8;
+  --wood: #4a2a1c;
+  --cloth: #1d4a4e;
+  --cloth-soft: #2d6266;
+  --cloth-hover: #3a7478;
+  --on-cloth: #f1f7f4;
+  --on-cloth-muted: #b9d3d1;
+  --bad: #a82a18;
+  --radius: 6px;
+
+  color-scheme: light;
+  font-family:
+    'Onest',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: var(--ink);
+  background: var(--wall);
+  -webkit-font-smoothing: antialiased;
 }
 
-@layer base {
-  html {
-    color: var(--color-ink);
-    background-color: var(--color-cream);
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-  }
-  body {
-    min-height: 100dvh;
-    background-color: var(--color-cream);
-    background-image: radial-gradient(rgb(17 17 17 / 0.13) 1.2px, transparent 1.5px);
-    background-size: 22px 22px;
-  }
-  #app {
-    position: relative;
-    z-index: 1;
-  }
-  :focus-visible {
-    outline: 3px solid var(--color-ink);
-    outline-offset: 3px;
-  }
-  button:not(:disabled) {
-    cursor: pointer;
-  }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+}
+body {
+  background: var(--cloth);
+  overflow-x: hidden;
+}
+#app,
+.app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.app > * {
+  flex-shrink: 0;
 }
 
-/* Buttons press down into their shadow, like the hub on glsc.fr. */
-@utility btn {
+h1,
+h2,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2 {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+p {
+  line-height: 1.5;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--light);
+  outline-offset: 3px;
+}
+
+/* ---------- Le mur et la table, communs à tous les écrans ---------- */
+
+.wall {
+  position: relative;
+  color: var(--on-wall);
+  /* papier peint à larges rayures, ton sur ton */
+  background: repeating-linear-gradient(90deg, var(--wall) 0 46px, var(--stripe) 46px 92px);
+}
+.cloth {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  color: var(--on-cloth);
+  background: var(--cloth);
+  /* le bord de la table : bois, filet doré, puis le tapis */
+  border-top: 14px solid var(--wood);
+}
+.cloth::before {
+  content: '';
+  height: 4px;
+  background: var(--gold);
+}
+.inner {
+  width: min(1160px, 100%);
+  margin: 0 auto;
+  padding-inline: 20px;
+}
+
+/* ---------- Boutons, champs ---------- */
+
+.btn {
   display: inline-flex;
-  min-height: 2.75rem;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  border-radius: 9999px;
-  border: 3px solid var(--color-ink);
-  padding-inline: 1.25rem;
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--color-ink);
-  background-color: var(--color-paper);
-  box-shadow: var(--shadow-md);
-  transition:
-    transform 150ms var(--ease-spring),
-    box-shadow 150ms ease,
-    background-color 150ms ease;
-  &:hover:enabled {
-    transform: translate(-1px, -1px);
-    box-shadow: 5px 5px 0 var(--color-ink);
-  }
-  &:active:enabled {
-    transform: translate(4px, 4px);
-    box-shadow: 0 0 0 var(--color-ink);
-  }
-  &:disabled {
-    cursor: not-allowed;
-    color: #7a776c;
-    background-color: var(--color-muted);
-    border-color: #8a877c;
-    box-shadow: none;
-  }
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--cloth-soft);
+  color: var(--on-cloth);
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 0.15s;
 }
-@utility btn-primary {
-  @apply btn bg-banana;
+.btn:hover:not(:disabled) {
+  background: var(--cloth-hover);
 }
-@utility btn-go {
-  @apply btn bg-mint;
+.btn:disabled {
+  cursor: not-allowed;
+  background: #28555a;
+  color: #a3c0be;
 }
-@utility btn-danger {
-  @apply btn bg-coral;
+.btn-main {
+  background: var(--gold);
+  color: var(--ink);
 }
-@utility btn-ghost {
-  @apply btn;
+.btn-main:hover:not(:disabled) {
+  background: #f0c56a;
 }
-@utility eyebrow {
-  @apply font-display text-[0.75rem] font-semibold tracking-[0.12em] text-ink-soft uppercase;
+.on-wall .btn:not(.btn-main) {
+  background: var(--wall-soft);
 }
-@utility pill {
-  @apply inline-flex items-center gap-1 rounded-full border-2 border-ink px-2.5 py-0.5 font-display text-xs font-semibold whitespace-nowrap text-ink;
+.on-wall .btn:not(.btn-main):hover:not(:disabled) {
+  background: var(--wall-hover);
 }
-
-/* ---------- The felt ---------- */
-
-.felt {
-  background-color: var(--color-mint);
-  border: 4px solid var(--color-ink);
-  box-shadow: 8px 8px 0 var(--color-ink);
+.on-paper .btn {
+  background: var(--shade);
+  color: var(--ink);
 }
-.felt::after {
-  /* Dashed play area drawn on the cloth. */
-  content: '';
-  position: absolute;
-  inset: 16px;
-  border-radius: inherit;
-  border: 3px dashed rgb(17 17 17 / 0.22);
-  pointer-events: none;
+.on-paper .btn:hover:not(:disabled) {
+  background: #d9d5cc;
+}
+.on-paper .btn-main {
+  background: var(--ink);
+  color: #fff;
+}
+.on-paper .btn-main:hover:not(:disabled) {
+  background: #2a3a68;
+}
+.on-paper .btn:disabled {
+  background: #dcdad6;
+  color: var(--muted);
+}
+.on-paper :focus-visible {
+  outline-color: var(--ink);
 }
 
-/* ---------- Cards ---------- */
-
-.card-3d {
-  perspective: 900px;
-}
-.card-inner {
+.label {
   display: block;
-  position: relative;
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+.input {
+  display: block;
   width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1.5px solid #8c9ab3;
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
 }
-.card-face {
-  display: flex;
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  border-radius: inherit;
+.input:focus {
+  outline: 3px solid var(--gold);
+  outline-offset: 0;
 }
-.card-back {
-  transform: rotateY(180deg);
-  border: 2.5px solid var(--color-ink);
-  background:
-    repeating-linear-gradient(45deg, rgb(17 17 17 / 0.14) 0 3px, transparent 3px 9px),
-    var(--color-lilac);
-  box-shadow: inset 0 0 0 3px var(--color-paper);
+.input::placeholder {
+  color: #68738c;
+  font-weight: 500;
+  opacity: 1;
 }
 
-/* Dealing: each card flies from the shoe on the felt, flipping face up as it lands. */
-@keyframes deal-in {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, -46vh, 0) rotate(-18deg) scale(0.55);
-  }
-  60% {
-    opacity: 1;
-  }
-}
-@keyframes deal-flip {
-  0%,
-  45% {
-    transform: rotateY(180deg);
-  }
-  100% {
-    transform: rotateY(0deg);
-  }
-}
-.deal-in {
-  animation: deal-in 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: calc(var(--i, 0) * 45ms);
-}
-.deal-in .card-inner {
-  animation: deal-flip 760ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
-  animation-delay: calc(var(--i, 0) * 45ms);
-}
-
-/* A play flies from its author's seat to the centre of the felt. */
-@keyframes fly-in {
-  0% {
-    opacity: 0;
-    transform: translate(var(--from-x, 0), var(--from-y, 120px)) rotate(var(--from-r, -20deg))
-      scale(0.55);
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(0, 0) rotate(var(--rest-r, 0deg)) scale(1);
-  }
-}
-.fly-in {
-  animation: fly-in 560ms cubic-bezier(0.18, 0.9, 0.25, 1.08) both;
-}
-
-/* Clearing: the pile slides to the player who takes the lead, then vanishes. */
-.sweep-leave-active {
-  transition:
-    transform 620ms cubic-bezier(0.55, 0, 0.7, 0.3),
-    opacity 560ms ease 60ms;
-}
-.sweep-leave-to {
-  opacity: 0;
-  transform: translate(var(--to-x, 0), var(--to-y, -40px)) scale(0.35) rotate(12deg);
-}
-.sweep-enter-active {
-  transition: opacity 260ms ease;
-}
-.sweep-enter-from {
-  opacity: 0;
-}
-
-/* ---------- Seats & turn ---------- */
-
-@keyframes turn-spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-.turn-ring {
-  position: absolute;
-  inset: -6px;
-  border-radius: 9999px;
-  border: 3px dashed var(--color-ink);
-  animation: turn-spin 6s linear infinite;
-}
-.seat-active {
-  background-color: var(--color-banana);
-  transform: rotate(-2deg) translateY(-2px);
-}
-.hand-active {
-  background-color: var(--color-banana-soft);
-}
-@keyframes thinking {
-  0%,
-  80%,
-  100% {
-    opacity: 0.3;
-    transform: translateY(0);
-  }
-  40% {
-    opacity: 1;
-    transform: translateY(-2px);
-  }
-}
-.thinking-dots {
-  display: inline-flex;
-  gap: 2px;
-}
-.thinking-dots i {
-  width: 3px;
-  height: 3px;
-  border-radius: 9999px;
-  background: currentColor;
-  animation: thinking 1.1s infinite;
-}
-.thinking-dots i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.thinking-dots i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-/* A seat's move pops out of it, lingers, then floats away. */
-.seat-action-enter-active {
-  transition:
-    transform 380ms cubic-bezier(0.2, 0.9, 0.3, 1.25),
-    opacity 220ms ease;
-}
-.seat-action-enter-from {
-  opacity: 0;
-  transform: translateY(-14px) scale(0.6);
-}
-.seat-action-leave-active {
-  transition:
-    transform 420ms ease,
-    opacity 420ms ease;
-}
-.seat-action-leave-to {
-  opacity: 0;
-  transform: translateY(16px) scale(0.85);
-}
-
-/* The cut button wiggles while a square is on offer. */
-@keyframes cut-ready {
-  0%,
-  100% {
-    rotate: 0deg;
-  }
-  25% {
-    rotate: -4deg;
-  }
-  75% {
-    rotate: 4deg;
-  }
-}
-.cut-ready {
-  animation: cut-ready 0.6s ease-in-out infinite;
-}
-
-/* ---------- Ambient & celebration ---------- */
-
-@keyframes float-card {
-  0%,
-  100% {
-    transform: translateY(0) rotate(var(--r, 0deg));
-  }
-  50% {
-    transform: translateY(-10px) rotate(calc(var(--r, 0deg) + 2deg));
-  }
-}
-.float-card {
-  animation: float-card 6s ease-in-out infinite;
-  animation-delay: var(--d, 0s);
-}
-
-@keyframes suit-fall {
-  0% {
-    transform: translate3d(0, -10vh, 0) rotate(0deg);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate3d(var(--drift, 0), 105vh, 0) rotate(var(--spin, 360deg));
-    opacity: 0;
-  }
-}
-.suit-rain span {
-  position: absolute;
-  top: 0;
-  animation: suit-fall var(--t, 6s) linear var(--d, 0s) both;
-}
-
-@keyframes crown-pop {
-  0% {
-    transform: scale(0.3) rotate(-25deg);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(1.12) rotate(6deg);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1) rotate(0);
-  }
-}
-.crown-pop {
-  animation: crown-pop 900ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
-}
-
-/* ---------- Generic Vue transitions ---------- */
+/* ---------- Mouvements ---------- */
 
 .fade-enter-active,
 .fade-leave-active {
-  transition:
-    opacity 260ms ease,
-    transform 260ms ease;
+  transition: opacity 0.2s;
 }
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
-  transform: translateY(8px);
 }
-.log-enter-active {
-  transition:
-    opacity 280ms ease,
-    transform 280ms ease;
-}
-.log-enter-from {
-  opacity: 0;
-  transform: translateX(-8px);
+
+@media (max-width: 600px) {
+  .inner {
+    padding-inline: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

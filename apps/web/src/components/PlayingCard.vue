@@ -1,39 +1,28 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { SUIT_NAMES, SUIT_SYMBOLS, rankLabel, type Card } from '@president/shared';
+import { computed, useId } from 'vue';
+import { QUEEN_OF_SPADES, SUIT_NAMES, rankLabel, type Card } from '@president/shared';
+import { FOX, HEN, LION } from '../lib/animals';
+import { SUIT_PATHS } from '../lib/suits';
 
 const props = withDefaults(
   defineProps<{
     card?: Card | null;
-    size?: 'xs' | 'sm' | 'md' | 'lg';
     selected?: boolean;
     interactive?: boolean;
     playable?: boolean;
-    /** Show the back: opponents' cards, or the first half of a deal flip. */
-    faceDown?: boolean;
   }>(),
-  {
-    card: null,
-    size: 'md',
-    selected: false,
-    interactive: false,
-    playable: true,
-    faceDown: false,
-  },
+  { card: null, selected: false, interactive: false, playable: true },
 );
 defineEmits<{ select: [] }>();
 
+const id = useId();
 const red = computed(() => props.card?.suit === 'hearts' || props.card?.suit === 'diamonds');
+const ink = computed(() => (red.value ? '#C22F26' : '#16213F'));
 const label = computed(() =>
   props.card ? `${rankLabel(props.card.rank)} de ${SUIT_NAMES[props.card.suit]}` : 'Carte cachée',
 );
-const isFace = computed(() => !!props.card && props.card.rank >= 11 && props.card.rank <= 13);
-const sizes = {
-  xs: 'h-[2.6rem] w-[1.85rem] rounded-[6px] text-[0.55rem]',
-  sm: 'h-[4.6rem] w-[3.3rem] rounded-lg text-[0.8rem]',
-  md: 'h-[6.6rem] w-[4.7rem] rounded-xl text-base',
-  lg: 'h-[8.4rem] w-[6rem] rounded-2xl text-xl',
-} as const;
+/** Valet, Dame et Roi : le renard, la poule et le lion. */
+const court = computed(() => ({ 11: FOX, 12: HEN, 13: LION })[props.card?.rank as number] ?? null);
 </script>
 
 <template>
@@ -41,60 +30,116 @@ const sizes = {
     :is="interactive ? 'button' : 'div'"
     :type="interactive ? 'button' : undefined"
     :aria-pressed="interactive ? selected : undefined"
-    :aria-label="label"
+    :aria-label="card ? label : undefined"
+    :aria-hidden="card ? undefined : true"
     :data-card="card?.id"
     :data-rank="card?.rank"
     :data-suit="card?.suit"
     :data-playable="interactive ? playable : undefined"
-    class="card-3d relative shrink-0 select-none"
-    :class="[
-      sizes[size],
-      interactive ? 'transition-[translate,scale,filter] duration-200 ease-out' : '',
-      interactive && !selected ? 'hover:-translate-y-3' : '',
-      selected ? '-translate-y-6' : '',
-      interactive && !playable && !selected ? 'brightness-[0.93] saturate-[0.55]' : '',
-    ]"
+    class="card"
+    :class="{ interactive, selected, dimmed: interactive && !playable && !selected }"
     @click="interactive && $emit('select')"
   >
-    <span
-      class="card-inner rounded-[inherit]"
-      :style="faceDown ? 'transform: rotateY(180deg)' : undefined"
-    >
-      <span
-        class="card-face flex flex-col justify-between overflow-hidden border-ink p-[0.35em] font-bold"
-        :class="[
-          red ? 'text-heart' : 'text-ink',
-          size === 'xs' ? 'border-2' : 'border-[2.5px]',
-          selected
-            ? 'bg-banana-soft shadow-[0_0_0_3px_var(--color-banana),0_0_0_5.5px_var(--color-ink),5px_5px_0_5px_var(--color-ink)]'
-            : 'bg-paper shadow-[3px_3px_0_var(--color-ink)]',
-        ]"
+    <svg v-if="card" viewBox="0 0 100 150" aria-hidden="true">
+      <!-- Le 2, la plus forte carte, est dorée. -->
+      <rect width="100" height="150" rx="9" :fill="card.rank === 15 ? '#F4CB62' : '#FFFDF8'" />
+      <text
+        x="8"
+        y="40"
+        font-size="42"
+        font-weight="800"
+        :textLength="card.rank === 10 ? 40 : undefined"
+        lengthAdjust="spacingAndGlyphs"
+        :fill="ink"
       >
-        <template v-if="card">
-          <span class="flex flex-col items-start leading-none" aria-hidden="true">
-            <b class="font-display">{{ rankLabel(card.rank) }}</b>
-            <span class="text-[0.85em]">{{ SUIT_SYMBOLS[card.suit] }}</span>
-          </span>
-          <span class="absolute inset-0 grid place-items-center" aria-hidden="true">
-            <span
-              v-if="isFace"
-              class="grid size-[58%] place-items-center rounded-[0.4em] border-2 border-current bg-current/10 font-display text-[1.7em]"
-              >{{ rankLabel(card.rank) }}</span
-            >
-            <span v-else class="text-[2.1em]">{{ SUIT_SYMBOLS[card.suit] }}</span>
-          </span>
-          <span class="flex rotate-180 flex-col items-start leading-none" aria-hidden="true">
-            <b class="font-display">{{ rankLabel(card.rank) }}</b>
-            <span class="text-[0.85em]">{{ SUIT_SYMBOLS[card.suit] }}</span>
-          </span>
-        </template>
-      </span>
-      <span class="card-face card-back shadow-[2px_2px_0_var(--color-ink)]" aria-hidden="true">
-        <span
-          class="absolute inset-0 grid place-items-center font-display text-[1.5em] text-paper [-webkit-text-stroke:1.5px_var(--color-ink)] [paint-order:stroke]"
-          >♠</span
-        >
-      </span>
-    </span>
+        {{ rankLabel(card.rank) }}
+      </text>
+      <path :fill="ink" :d="SUIT_PATHS[card.suit]" transform="translate(8 48) scale(1.15)" />
+      <template v-if="court">
+        <clipPath :id="id"><path d="M100 60V141Q100 150 91 150H20V88Q20 60 60 60Z" /></clipPath>
+        <g :clip-path="`url(#${id})`">
+          <rect x="20" y="60" width="80" height="90" :fill="red ? '#F3D9D3' : '#D5DBEA'" />
+          <g transform="translate(22 72) scale(.76)">
+            <path :fill="ink" d="M4 122C6 96 26 85 50 85s44 11 46 37Z" />
+            <!-- eslint-disable-next-line vue/no-v-html : dessins écrits dans lib/animals.ts -->
+            <g v-html="court.head" />
+            <path
+              v-if="card.rank === 13"
+              fill="#E2B04E"
+              d="M30 22L26 -4L40 8L50 -10L60 8L74 -4L70 22Z"
+            />
+            <path
+              v-else-if="card.rank === 11"
+              :fill="ink"
+              d="M24 30C18 8 40 2 60 8C80 12 80 24 76 30Q50 18 24 30Z"
+            />
+            <path fill="#E2B04E" d="M50 96L38 89V103ZM50 96L62 89V103Z" />
+          </g>
+        </g>
+      </template>
+      <path
+        v-else
+        :fill="ink"
+        :d="SUIT_PATHS[card.suit]"
+        transform="translate(36 84) scale(2.300)"
+      />
+      <!-- La Dame de pique retourne le sens du jeu. -->
+      <g v-if="card.id === QUEEN_OF_SPADES" fill="#C22F26" transform="translate(56 16)">
+        <path d="M0 6H22V0L36 9L22 18V12H0ZM36 26H14V20L0 29L14 38V32H36Z" />
+      </g>
+    </svg>
+    <svg v-else viewBox="0 0 100 150">
+      <pattern :id="id" width="20" height="20" patternUnits="userSpaceOnUse" x="10" y="5">
+        <path fill="none" stroke="#E2B04E" stroke-width="2.400" d="M10 0L20 10L10 20L0 10Z" />
+        <circle cx="10" cy="10" r="2" fill="#E2B04E" />
+      </pattern>
+      <rect width="100" height="150" rx="9" fill="#FFFDF8" />
+      <rect x="6" y="6" width="88" height="138" rx="5" fill="#7A2331" />
+      <rect x="6" y="6" width="88" height="138" rx="5" :fill="`url(#${id})`" />
+    </svg>
   </component>
 </template>
+
+<style scoped>
+.card {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--card-w, 84px);
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: 9% / 6%;
+  background: none;
+  box-shadow: 0 0 0 1px rgb(13 25 38 / 0.3);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.card svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.interactive {
+  cursor: pointer;
+  transition: translate 0.15s;
+}
+.dimmed {
+  filter: brightness(0.66) saturate(0.6);
+}
+.selected {
+  translate: 0 -24px;
+  box-shadow: 0 0 0 4px var(--gold);
+}
+@media (hover: hover) {
+  .interactive:hover:not(.selected) {
+    translate: 0 -10px;
+  }
+  /* la carte levée garde le pointeur, même survolée par le bas */
+  .interactive:hover::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 -12px;
+  }
+}
+</style>

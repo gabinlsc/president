@@ -2,9 +2,11 @@
 import ModalDialog from './ModalDialog.vue';
 defineEmits<{ close: [] }>();
 
-const TAGS = ['bg-banana', 'bg-mint', 'bg-sky', 'bg-lilac', 'bg-peach', 'bg-coral'] as const;
-
 const rules: readonly [string, string][] = [
+  [
+    'Le but',
+    'Vider sa main avant les autres. Le premier sorti est Président, le dernier Trou du cul.',
+  ],
   ['Valeurs', '3 < 4 < … < 10 < Valet < Dame < Roi < As < 2. 52 cartes, toutes distribuées.'],
   [
     'Ouverture',
@@ -37,18 +39,26 @@ const rules: readonly [string, string][] = [
 </script>
 
 <template>
-  <ModalDialog title="Les règles du Président" @close="$emit('close')">
-    <dl class="space-y-3 text-sm leading-relaxed">
-      <div
-        v-for="([term, text], i) in rules"
-        :key="term"
-        class="rounded-2xl border-3 border-ink bg-paper p-3 shadow-sm"
-      >
-        <dt>
-          <span class="pill" :class="TAGS[i % TAGS.length]">{{ term }}</span>
-        </dt>
-        <dd class="mt-1.5 text-ink-soft">{{ text }}</dd>
+  <ModalDialog title="Les règles" @close="$emit('close')">
+    <dl>
+      <div v-for="[term, text] in rules" :key="term">
+        <dt>{{ term }}</dt>
+        <dd>{{ text }}</dd>
       </div>
     </dl>
   </ModalDialog>
 </template>
+
+<style scoped>
+dl {
+  display: grid;
+  gap: 16px;
+}
+dt {
+  font-weight: 750;
+}
+dd {
+  color: var(--muted);
+  line-height: 1.5;
+}
+</style>

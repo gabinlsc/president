@@ -1,6 +1,6 @@
 # Le Président
 
-Jeu de cartes en temps réel : Vue 3, Tailwind CSS, TypeScript, Node.js et Socket.IO.
+Jeu de cartes en temps réel : Vue 3, TypeScript, Node.js et Socket.IO.
 Le serveur est l'unique autorité sur les coups et les mains.
 
 ## Démarrage
@@ -17,7 +17,7 @@ Contrat : [docs/protocol.md](docs/protocol.md).
 | `packages/shared` | Types partagés (`src/types`), schémas zod des entrées, libellés               |
 | `packages/game`   | Moteur pur : machine à états, règles, vue par joueur, bots                    |
 | `apps/server`     | Node + Socket.IO : salons en mémoire, seule source de vérité, rythme des bots |
-| `apps/web`        | Vue 3 + Pinia + Tailwind : affiche l'état reçu, aucune règle côté client      |
+| `apps/web`        | Vue 3 + Pinia : affiche l'état reçu, aucune règle côté client                 |
 
 Le moteur est un réducteur pur `transition(state, action)` sur un état discriminé par phase
 (`lobby → dealing → exchanging → playing → roundOver`). Il ne mute jamais son entrée et
@@ -63,5 +63,4 @@ Un déploiement à plusieurs instances nécessiterait un stockage partagé et un
 Socket.IO, ainsi qu'une coordination autoritaire des moteurs de parties.
 
 Références : [Vue et TypeScript](https://vuejs.org/guide/typescript/overview),
-[Tailwind avec Vite](https://tailwindcss.com/docs/installation/using-vite),
 [Socket.IO serveur](https://socket.io/docs/v4/server-api/).
