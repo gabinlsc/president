@@ -12,7 +12,13 @@ const hand = (page: Page) => page.getByTestId('hand').locator('[data-card]');
 
 /** Plays a legal move offered by the server (or passes). Gives up quietly if the state moves on. */
 async function playOnce(page: Page): Promise<void> {
-  const format = Number(await page.getByTestId('table').getAttribute('data-format')) || 1;
+  // Short wait too: the results may have replaced the table since the caller looked at the turn badge.
+  const format = await page
+    .getByTestId('table')
+    .getAttribute('data-format', { timeout: 2000 })
+    .then((v) => Number(v) || 1)
+    .catch(() => null);
+  if (format === null) return;
   const cards = await hand(page).evaluateAll((els) =>
     els.map((e) => ({
       id: e.getAttribute('data-card')!,
