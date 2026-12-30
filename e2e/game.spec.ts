@@ -5,10 +5,9 @@ const ready = async (page: Page) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Jouer en solo', exact: true })).toBeEnabled();
 };
-async function identify(page: Page, name: string) {
-  await page.getByLabel('Votre pseudo').fill(name);
-  await page.getByRole('dialog').locator('button[type=submit]').click();
-}
+const identify = (page: Page, name: string) => page.getByLabel('Votre pseudo').fill(name);
+/** Bord gauche d'une carte, toujours visible dans la main, assez à l'intérieur pour l'éventail penché. */
+const CORNER = { position: { x: 24, y: 44 } };
 const hand = (page: Page) => page.getByTestId('hand').locator('[data-card]');
 
 /** Plays a legal move offered by the server (or passes). Gives up quietly if the state moves on. */
@@ -29,7 +28,9 @@ async function playOnce(page: Page): Promise<void> {
   const play = page.getByRole('button', { name: /^(Jouer|Couper le carré)$/ });
   try {
     for (const card of chosen)
-      await page.locator(`[data-testid=hand] [data-card="${card.id}"]`).click({ timeout: 2000 });
+      await page
+        .locator(`[data-testid=hand] [data-card="${card.id}"]`)
+        .click({ ...CORNER, timeout: 2000 });
     if (chosen.length && (await play.isEnabled())) return await play.click({ timeout: 2000 });
     if (chosen.length) await page.getByRole('button', { name: 'Effacer' }).click({ timeout: 2000 });
     const pass = page.getByRole('button', { name: 'Passer', exact: true });
@@ -51,7 +52,7 @@ test('accueil responsive, règles et clavier', async ({ page }) => {
   await ready(page);
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
-    await expect(page.getByRole('heading', { name: 'On se fait une partie ?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Le Président' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
@@ -72,16 +73,16 @@ test('deux navigateurs rejoignent une table, jouent et récupèrent après recha
   const host = await a.newPage();
   const guest = await b.newPage();
   await ready(host);
-  await host.getByRole('button', { name: 'Créer une table', exact: true }).click();
+  await host.getByRole('tab', { name: 'Entre amis' }).click();
   await identify(host, 'Gabin');
-  await expect(
-    host.getByRole('heading', { name: 'Gardez une place pour vos amis.' }),
-  ).toBeVisible();
+  await host.getByRole('button', { name: 'Créer une table', exact: true }).click();
+  await expect(host.getByRole('heading', { name: 'Votre table' })).toBeVisible();
   const code = (await host.getByTestId('room-code').innerText()).trim();
   await ready(guest);
-  await guest.getByLabel('Code du salon').fill(code);
-  await guest.getByRole('button', { name: 'Rejoindre', exact: true }).click();
+  await guest.getByRole('tab', { name: 'Entre amis' }).click();
   await identify(guest, 'Camille');
+  await guest.getByLabel('Code de la table').fill(code);
+  await guest.getByRole('button', { name: 'Rejoindre', exact: true }).click();
   await expect(host.getByTestId('lobby-member').filter({ hasText: 'Camille' })).toBeVisible();
   await expect(guest.getByRole('button', { name: 'Lancer la partie' })).toHaveCount(0);
   await host.screenshot({ path: 'test-results/visual/lobby.png', fullPage: true });
@@ -93,7 +94,7 @@ test('deux navigateurs rejoignent une table, jouent et récupèrent après recha
   const opener = (await host.getByRole('button', { name: 'D de cœur', exact: true }).count())
     ? host
     : guest;
-  await opener.getByRole('button', { name: 'D de cœur', exact: true }).click();
+  await opener.getByRole('button', { name: 'D de cœur', exact: true }).click(CORNER);
   await opener.getByRole('button', { name: 'Jouer', exact: true }).click();
   await expect(hand(opener)).toHaveCount(25);
   await host.screenshot({ path: 'test-results/visual/table-desktop.png', fullPage: true });
@@ -117,8 +118,8 @@ test('solo complet, classement, échanges puis manche suivante', async ({ page }
   test.setTimeout(240_000);
   await ready(page);
   await page.getByRole('button', { name: 'Un bot de plus' }).click();
-  await page.getByRole('button', { name: 'Jouer en solo', exact: true }).click();
   await identify(page, 'Louise');
+  await page.getByRole('button', { name: 'Jouer en solo', exact: true }).click();
   await expect(page.locator('[data-testid^=seat-]')).toHaveCount(5);
   const results = page.getByTestId('results');
   for (let step = 0; step < 800 && !(await results.isVisible()); step++) {
@@ -133,12 +134,12 @@ test('solo complet, classement, échanges puis manche suivante', async ({ page }
   await expect(results).toBeVisible();
   await expect(page.getByTestId('standing')).toHaveCount(6);
   await page.screenshot({ path: 'test-results/visual/results.png', fullPage: true });
-  await page.getByRole('button', { name: 'La revanche ?' }).click();
+  await page.getByRole('button', { name: 'Manche suivante' }).click();
   await expect(page.getByTestId('table')).toContainText('Manche 2');
   const give = page.getByRole('button', { name: 'Donner mes cartes' });
   if (await give.isVisible().catch(() => false)) {
     const needed = (await page.getByTestId('hint').innerText()).includes('2 cartes') ? 2 : 1;
-    for (let i = 0; i < needed; i++) await hand(page).nth(i).click();
+    for (let i = 0; i < needed; i++) await hand(page).nth(i).click(CORNER);
     await page.screenshot({ path: 'test-results/visual/exchange.png', fullPage: true });
     await give.click();
   }

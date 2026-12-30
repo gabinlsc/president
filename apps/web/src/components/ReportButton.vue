@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
-import { Bug, Send } from '@lucide/vue';
 import { sendReport, type ReportResult } from '../lib/report';
 import ModalDialog from './ModalDialog.vue';
 
@@ -42,50 +41,73 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="btn-ghost fixed right-3 bottom-3 z-30 min-h-9 px-3 opacity-85 hover:opacity-100 focus-visible:opacity-100"
-    aria-label="Signaler un bug"
-    @click="show"
-  >
-    <Bug :size="16" /> <span class="hidden sm:inline">Un bug ?</span>
-  </button>
-  <ModalDialog v-if="open" title="Un bug ? Dites-nous tout" @close="close">
-    <div class="space-y-3">
+  <button type="button" class="link" @click="show">Signaler un bug</button>
+  <ModalDialog v-if="open" title="Signaler un bug" @close="close">
+    <div class="form">
       <textarea
         ref="area"
         v-model="text"
         rows="5"
         maxlength="600"
-        class="w-full rounded-2xl border-3 border-ink bg-paper px-4 py-3 text-base font-medium shadow-sm focus:bg-banana-soft focus:outline-none"
+        class="input"
+        aria-label="Votre message"
         placeholder="Que s’est-il passé ? Qu’attendiez-vous ?"
       />
-      <p class="text-xs text-ink-soft">
+      <p class="note">
         On joint le jeu, le code de la table et votre navigateur. Jamais votre adresse IP. ({{
           text.length
         }}/600)
       </p>
-      <p
-        v-if="result"
-        class="rounded-xl border-2 border-ink bg-mint px-3 py-2 text-sm font-medium"
-        role="status"
-      >
-        {{ TEXT[result] }}
-      </p>
-      <div class="flex justify-end gap-2">
-        <button type="button" class="btn-ghost" @click="close">
+      <p v-if="result" class="result" role="status">{{ TEXT[result] }}</p>
+      <div class="actions">
+        <button type="button" class="btn" @click="close">
           {{ result === 'sent' ? 'Fermer' : 'Annuler' }}
         </button>
         <button
           v-if="result !== 'sent'"
           type="button"
-          class="btn-primary"
+          class="btn btn-main"
           :disabled="busy || text.trim().length < 3"
           @click="submit"
         >
-          <Send :size="16" /> Envoyer
+          Envoyer
         </button>
       </div>
     </div>
   </ModalDialog>
 </template>
+
+<style scoped>
+.link {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.form {
+  display: grid;
+  gap: 12px;
+}
+textarea {
+  resize: vertical;
+}
+.note {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.result {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: #d6e8dc;
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+</style>

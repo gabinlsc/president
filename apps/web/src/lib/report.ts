@@ -1,5 +1,5 @@
 /**
- * Signalement d'un bug (bouton « Un bug ? ») : envoyé au service de profils de games.glsc.fr, qui prévient sur Discord.
+ * Signalement d'un bug (« Signaler un bug ») : envoyé au service de profils de games.glsc.fr, qui prévient sur Discord.
  * Le message, le jeu, le code du salon et la phase partent ; jamais l'adresse IP (le serveur ne l'enregistre pas).
  */
 const API = 'https://games.glsc.fr/api/profile';

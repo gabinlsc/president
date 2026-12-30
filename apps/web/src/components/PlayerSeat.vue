@@ -1,122 +1,184 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Bot, Crown, Scissors, WifiOff } from '@lucide/vue';
 import type { MemberView, PublicSeat } from '@president/shared';
+import type { Animal } from '../lib/animals';
 import { placeLabel, roleLabel } from '../lib/describe';
 import type { SeatAction } from '../stores/game';
 import PlayingCard from './PlayingCard.vue';
+import PortraitFrame from './PortraitFrame.vue';
 
 const props = defineProps<{
   seat: PublicSeat;
   member: MemberView | undefined;
+  animal: Animal;
   active: boolean;
   action: SeatAction | undefined;
 }>();
 
 const status = computed(() => {
-  const { seat } = props;
+  const { seat, member } = props;
   if (seat.penalized) return 'Puni par le 2';
-  if (seat.status === 'finished') return seat.place ? `Sorti · ${placeLabel(seat.place)}` : 'Sorti';
-  if (seat.status === 'passed') return 'Passe';
-  return `${seat.cardCount} carte${seat.cardCount > 1 ? 's' : ''}`;
+  if (seat.status === 'finished') return seat.place ? `Sorti ${placeLabel(seat.place)}` : 'Sorti';
+  if (seat.status === 'passed') return 'A passé';
+  if (!member?.isBot && !member?.connected) return 'Absent';
+  return '';
 });
-/** A small fan of card backs showing roughly how many cards are left. */
-const backs = computed(() => Math.min(props.seat.cardCount, 7));
 const dimmed = computed(
   () => !props.active && (props.seat.status === 'finished' || props.seat.status === 'passed'),
 );
+const ACTIONS = { cut: 'Coupe !', pass: 'Passe', out: 'Terminé !' } as const;
 </script>
 
 <template>
   <div
-    class="relative flex w-32 flex-col items-center transition duration-500"
-    :class="dimmed ? 'opacity-55 grayscale' : ''"
+    class="seat"
+    :class="{ active, dimmed }"
+    :data-testid="`seat-${seat.id}`"
+    :data-cards="seat.cardCount"
+    :aria-current="active ? 'true' : undefined"
   >
-    <!-- Hidden hand -->
-    <div class="relative mb-[-0.9rem] flex h-11 items-end justify-center" aria-hidden="true">
-      <span
-        v-for="i in backs"
-        :key="i"
-        class="absolute bottom-0 origin-bottom transition-transform duration-500"
-        :style="{
-          transform: `rotate(${(i - (backs + 1) / 2) * 9}deg) translateY(${Math.abs(i - (backs + 1) / 2) * 1.5}px)`,
-        }"
-      >
-        <PlayingCard size="xs" face-down />
+    <div class="frame">
+      <PortraitFrame :animal="animal" :role="seat.role" :lit="active" />
+      <!-- ce que ce joueur vient de faire -->
+      <Transition name="fade">
+        <span
+          v-if="action && action.kind !== 'play'"
+          :key="action.id"
+          class="action"
+          :class="action.kind"
+          :data-testid="`seat-action-${seat.id}`"
+          :data-kind="action.kind"
+          >{{ ACTIONS[action.kind] }}</span
+        >
+      </Transition>
+      <span v-if="seat.cardCount" class="cards" :title="`${seat.cardCount} cartes`">
+        <PlayingCard class="back" />
+        <b
+          >{{ seat.cardCount
+          }}<span class="hidden"> carte{{ seat.cardCount > 1 ? 's' : '' }}</span></b
+        >
       </span>
     </div>
-
-    <div
-      class="panel relative z-10 flex w-full flex-col items-center rounded-2xl px-2 pt-2.5 pb-3 text-center transition duration-300 ease-(--ease-spring)"
-      :class="active ? 'seat-active' : ''"
-      :data-testid="`seat-${seat.id}`"
-      :data-cards="seat.cardCount"
-      :aria-current="active ? 'true' : undefined"
-    >
-      <span class="relative grid size-11 place-items-center rounded-full">
-        <span v-if="active" class="turn-ring" aria-hidden="true" />
-        <span
-          class="grid size-11 place-items-center rounded-full border-3 border-ink font-display text-lg font-bold transition-colors duration-300"
-          :class="active ? 'bg-paper' : 'bg-sky'"
-        >
-          {{ seat.name.slice(0, 1).toUpperCase() }}
-        </span>
-        <span
-          v-if="member?.isBot || !member?.connected"
-          class="absolute -right-1.5 -bottom-1 grid size-5 place-items-center rounded-full border-2 border-ink bg-lilac"
-          :title="member?.isBot ? 'Bot' : 'Déconnecté : un bot joue à sa place'"
-        >
-          <Bot v-if="member?.isBot" :size="11" :stroke-width="2.6" />
-          <WifiOff v-else :size="11" />
-        </span>
-        <Crown
-          v-if="seat.role === 'president'"
-          :size="20"
-          :stroke-width="2.4"
-          class="absolute -top-4 left-1/2 -translate-x-1/2 -rotate-12 fill-banana text-ink"
-        />
-      </span>
-      <strong class="mt-1.5 max-w-full truncate font-display text-[0.95rem] font-bold">{{
-        seat.name
-      }}</strong>
-      <span class="text-[0.72rem] font-medium text-ink-soft">{{ status }}</span>
-      <span
-        v-if="seat.role !== 'neutral'"
-        class="mt-1 rounded-full border-2 border-ink bg-lilac px-2 py-px font-display text-[0.62rem] font-semibold"
-        >{{ roleLabel(seat.role) }}</span
-      >
-      <span
-        v-if="active"
-        class="pill absolute -bottom-3 rotate-2 bg-paper text-[0.65rem] shadow-sm"
-      >
-        À son tour <span class="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
-      </span>
-    </div>
-
-    <!-- What this seat just did -->
-    <Transition name="seat-action">
-      <div
-        v-if="action"
-        :key="action.id"
-        class="pointer-events-none absolute top-full z-20 mt-4 flex flex-col items-center"
-        :data-testid="`seat-action-${seat.id}`"
-        :data-kind="action.kind"
-      >
-        <div v-if="action.cards.length && action.kind !== 'play'" class="flex -space-x-6">
-          <PlayingCard v-for="card in action.cards" :key="card.id" :card="card" size="sm" />
-        </div>
-        <span
-          class="pill mt-1 -rotate-3 shadow-sm"
-          :class="{
-            'bg-paper': action.kind === 'play',
-            'bg-banana': action.kind === 'cut' || action.kind === 'out',
-            'bg-muted': action.kind === 'pass',
-          }"
-        >
-          <Scissors v-if="action.kind === 'cut'" :size="12" />
-          {{ { play: 'Pose', cut: 'Coupe !', pass: 'Passe', out: 'Terminé !' }[action.kind] }}
-        </span>
-      </div>
-    </Transition>
+    <strong class="name">{{ seat.name }}</strong>
+    <span v-if="status || seat.role !== 'neutral'" class="note">{{
+      status || roleLabel(seat.role)
+    }}</span>
   </div>
 </template>
+
+<style scoped>
+.seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
+  line-height: 1.3;
+}
+.frame {
+  position: relative;
+  width: 100%;
+  transition: opacity 0.3s;
+}
+.dimmed .frame :deep(.portrait) {
+  opacity: 0.45;
+}
+.name {
+  max-width: 100%;
+  padding: 1px 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.active .name {
+  background: var(--light);
+  color: var(--ink);
+}
+.note {
+  color: var(--on-wall-muted);
+  font-size: 0.9rem;
+}
+/* Combien de cartes il lui reste : une carte de dos, au coin du cadre. */
+.cards {
+  position: absolute;
+  right: -6%;
+  bottom: 6%;
+  width: 36%;
+}
+.back {
+  --card-w: 100%;
+  rotate: 8deg;
+}
+.cards b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: #fff;
+  font-size: clamp(1rem, 1.5vw, 1.3rem);
+  font-weight: 800;
+}
+.cards b::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+.cards .back::after {
+  content: '';
+  position: absolute;
+  inset: 22% 8%;
+  border-radius: 4px;
+  background: #7a2331;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.action {
+  position: absolute;
+  z-index: 3;
+  top: 82%;
+  left: 40%;
+  translate: -50% -50%;
+  padding: 4px 12px;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 750;
+  white-space: nowrap;
+}
+.action.cut,
+.action.out {
+  background: var(--gold);
+}
+@media (max-width: 600px) {
+  .seat {
+    font-size: 0.875rem;
+  }
+  .name {
+    padding-inline: 4px;
+  }
+  .note {
+    font-size: 0.8125rem;
+  }
+  .action {
+    padding: 3px 7px;
+  }
+  .cards {
+    width: 42%;
+  }
+}
+@media (max-width: 760px) and (max-height: 720px), (max-height: 500px) {
+  .note {
+    display: none;
+  }
+  .seat {
+    font-size: 0.8125rem;
+  }
+}
+</style>

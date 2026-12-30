@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { X } from '@lucide/vue';
 
 defineProps<{ title: string; dismissible?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -41,24 +40,57 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" @click.self="emit('close')">
-    <section
-      ref="panel"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="title"
-      class="panel-lg relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-cream p-6 sm:p-8"
-    >
-      <button
-        type="button"
-        class="btn absolute top-4 right-4 size-9 min-h-0 px-0"
-        aria-label="Fermer"
-        @click="emit('close')"
-      >
-        <X :size="18" :stroke-width="2.8" />
-      </button>
-      <h2 class="pr-12 font-display text-2xl font-bold">{{ title }}</h2>
-      <div class="mt-5"><slot /></div>
-    </section>
-  </div>
+  <Teleport to="body">
+    <div class="backdrop on-paper" @click.self="emit('close')">
+      <section ref="panel" role="dialog" aria-modal="true" :aria-label="title" class="dialog">
+        <button type="button" class="close" aria-label="Fermer" @click="emit('close')">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path stroke="currentColor" stroke-width="2.6" d="m5 5 14 14M19 5 5 19" />
+          </svg>
+        </button>
+        <h2>{{ title }}</h2>
+        <slot />
+      </section>
+    </div>
+  </Teleport>
 </template>
+
+<style scoped>
+.backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(24 10 16 / 0.72);
+}
+.dialog {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 26px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.dialog h2 {
+  margin: 0 44px 16px 0;
+  font-size: 1.7rem;
+}
+.close {
+  position: absolute;
+  top: 16px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+}
+.close:hover {
+  background: var(--shade);
+}
+</style>

@@ -3,15 +3,36 @@ import {
   rankLabel,
   type GameEvent,
   type PlayerId,
+  type Rank,
   type Role,
   type TrickFormat,
 } from '@president/shared';
 
 export const FORMAT_LABELS: Readonly<Record<TrickFormat, string>> = {
-  1: 'Simples',
-  2: 'Paires',
-  3: 'Triples',
+  1: 'en simple',
+  2: 'en paire',
+  3: 'en triple',
 };
+
+const FIGURES: Readonly<Partial<Record<Rank, string>>> = {
+  11: 'Valet',
+  12: 'Dame',
+  13: 'Roi',
+  14: 'As',
+};
+/** « un 7 », « une Dame », « 2 Rois », « 3 As ». */
+export function cardName(rank: Rank, count = 1): string {
+  const word = FIGURES[rank] ?? rankLabel(rank);
+  if (count === 1) return `${rank === 12 ? 'une' : 'un'} ${word}`;
+  if (FIGURES[rank]) return `${count} ${word}${rank === 14 ? '' : 's'}`;
+  return `${count} fois ${word}`;
+}
+/** « du 7 », « de la Dame », « de l’As ». */
+export function ofCard(rank: Rank): string {
+  if (rank === 12) return 'de la Dame';
+  if (rank === 14) return 'de l’As';
+  return `du ${FIGURES[rank] ?? rankLabel(rank)}`;
+}
 
 export const roleLabel = (role: Role): string => ROLE_LABELS[role];
 
@@ -27,9 +48,7 @@ export function describeEvent(event: GameEvent, name: (id: PlayerId) => string):
     case 'played': {
       const [first] = event.cards;
       if (!first) return null;
-      const count = event.cards.length;
-      const what =
-        count === 1 ? `un ${rankLabel(first.rank)}` : `${count} × ${rankLabel(first.rank)}`;
+      const what = cardName(first.rank, event.cards.length);
       return event.outOfTurn
         ? `${name(event.playerId)} coupe avec ${what} !`
         : `${name(event.playerId)} pose ${what}.`;

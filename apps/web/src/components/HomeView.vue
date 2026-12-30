@@ -1,20 +1,31 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { ArrowRight, Bot, Minus, Plus, Users } from '@lucide/vue';
-import { MAX_SOLO_BOTS, MIN_SOLO_BOTS, NAME_MAX_LENGTH, type Card } from '@president/shared';
+import { MAX_PLAYERS, MAX_SOLO_BOTS, MIN_SOLO_BOTS, NAME_MAX_LENGTH } from '@president/shared';
 import { useGameStore } from '../stores/game';
+import { assignAnimals } from '../lib/animals';
 import { storage } from '../lib/storage';
 import { installState, onInstallChange, promptInstall } from '../lib/pwa';
 import { fetchProfile, PROFILE_PAGE, type Profile } from '../lib/profile';
-import ModalDialog from './ModalDialog.vue';
-import PlayingCard from './PlayingCard.vue';
-import DecorShapes from './DecorShapes.vue';
+import PortraitFrame from './PortraitFrame.vue';
+import ReportButton from './ReportButton.vue';
+import SalonCat from './SalonCat.vue';
+import TopBar from './TopBar.vue';
+
+/** Les noms que le serveur donne aux bots, dans l'ordre : on accroche déjà leurs portraits. */
+const BOTS = ['Camille', 'Sacha', 'Lou', 'Noa', 'Charlie', 'Alex', 'Robin'];
+const CODE = /^[0-9A-F]{4}$/;
 
 const store = useGameStore();
+const invitedTo = (new URLSearchParams(window.location.search).get('table') ?? '').toUpperCase();
+const invited = CODE.test(invitedTo);
+
+const mode = ref<'solo' | 'friends'>(invited ? 'friends' : 'solo');
 const bots = ref(MIN_SOLO_BOTS);
-const code = ref('');
+const code = ref(invited ? invitedTo : '');
 const name = ref(storage.name());
-const intent = ref<'solo' | 'online' | 'join' | null>(null);
+const missing = ref<'name' | 'code' | null>(null);
+const nameInput = ref<HTMLInputElement | null>(null);
+const codeInput = ref<HTMLInputElement | null>(null);
 
 const profile = ref<Profile | null>(null);
 onMounted(async () => {
@@ -33,244 +44,409 @@ function installApp() {
   else iosHint.value = !iosHint.value;
 }
 
-const showcase: Card[] = [
-  { id: '14-clubs', rank: 14, suit: 'clubs' },
-  { id: '12-hearts', rank: 12, suit: 'hearts' },
-  { id: '15-spades', rank: 15, suit: 'spades' },
-];
-/** Sticker colours for the bots around the solo table. */
-const BOT_COLORS = ['bg-sky', 'bg-lilac', 'bg-peach', 'bg-mint', 'bg-coral', 'bg-banana', 'bg-sky'];
+const animals = computed(() => assignAnimals([name.value || 'vous', ...BOTS]));
 const disabled = computed(() => !store.connected || store.pending);
-const titles = {
-  solo: 'Une partie en solo',
-  online: 'Créer une table',
-  join: 'Rejoindre la table',
-} as const;
 
-async function submit(): Promise<void> {
-  const mode = intent.value;
-  if (!mode) return;
-  const ok =
-    mode === 'join'
-      ? await store.join({ code: code.value, name: name.value })
-      : await store.create(
-          mode === 'solo'
-            ? { mode, name: name.value, bots: bots.value }
-            : { mode, name: name.value },
-        );
-  if (ok) intent.value = null;
+function ready(): boolean {
+  if (name.value.trim()) return true;
+  missing.value = 'name';
+  nameInput.value?.focus();
+  return false;
+}
+function solo(): void {
+  if (ready()) void store.create({ mode: 'solo', name: name.value, bots: bots.value });
+}
+function create(): void {
+  if (ready()) void store.create({ mode: 'online', name: name.value });
+}
+function join(): void {
+  if (!ready()) return;
+  const wanted = code.value.trim().toUpperCase();
+  if (!CODE.test(wanted)) {
+    missing.value = 'code';
+    codeInput.value?.focus();
+    return;
+  }
+  void store.join({ code: wanted, name: name.value });
 }
 </script>
 
 <template>
-  <main class="relative mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6">
-    <DecorShapes />
-    <section
-      class="relative grid grid-cols-1 items-center gap-10 py-8 md:grid-cols-[1.1fr_1fr] md:py-14"
-    >
-      <div>
-        <p class="pill -rotate-2 bg-sky shadow-sm">♠ Jeu de cartes · 2 à 8 joueurs</p>
-        <h1 class="mt-5 font-display text-5xl leading-[1.02] font-bold sm:text-7xl">
-          Une bonne main.<br />Une
-          <span
-            class="inline-block -rotate-2 rounded-xl border-3 border-ink bg-banana px-2 shadow-md"
-            >meilleure</span
-          >
-          compagnie.
-        </h1>
-        <p class="mt-6 max-w-md text-lg text-ink-soft">
-          Le Président en temps réel : entre amis avec un code de table, ou face à des bots qui
-          prennent le temps de réfléchir.
-        </p>
-      </div>
-      <div
-        class="felt relative mx-auto grid h-72 w-full max-w-md rotate-1 place-items-center rounded-[50%] sm:h-80"
-        aria-hidden="true"
-      >
-        <div class="relative h-40 w-64">
-          <span
-            v-for="(card, i) in showcase"
-            :key="card.id"
-            class="float-card absolute top-0 left-1/2 -ml-12"
-            :style="{
-              '--r': `${(i - 1) * 14}deg`,
-              '--d': `${i * 0.6}s`,
-              translate: `${(i - 1) * 74}px ${Math.abs(i - 1) * 14}px`,
-              zIndex: i === 1 ? 2 : 1,
-            }"
-          >
-            <PlayingCard :card="card" size="lg" />
-          </span>
-        </div>
-        <span class="pill absolute bottom-7 rotate-2 bg-paper shadow-sm"
-          >52 cartes · une seule présidence</span
-        >
-      </div>
-    </section>
-
-    <section aria-labelledby="choose-title" class="relative">
-      <h2 id="choose-title" class="font-display text-3xl font-bold sm:text-4xl">
-        On se fait une partie ?
-      </h2>
-      <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-        <article
-          class="panel-lg flex min-w-0 flex-col gap-5 rounded-3xl p-6 transition-transform duration-200 ease-(--ease-spring) md:-rotate-1 md:hover:rotate-0"
-        >
-          <div class="flex items-center justify-between gap-3">
-            <span
-              class="grid size-12 -rotate-6 place-items-center rounded-2xl border-3 border-ink bg-mint shadow-sm"
-              ><Bot :size="24" :stroke-width="2.4"
-            /></span>
-            <span class="eyebrow">À votre rythme</span>
-          </div>
-          <div>
-            <h3 class="font-display text-3xl font-bold">En solo</h3>
-            <p class="mt-1 text-ink-soft">
-              Des bots patients qui coupent, inversent et gardent leurs 2.
-            </p>
-          </div>
-          <div class="rounded-2xl border-3 border-ink bg-mint-soft p-4">
-            <div class="flex items-center justify-between gap-3">
-              <span class="font-display font-semibold">Adversaires bots</span>
-              <div class="flex items-center gap-3">
-                <button
-                  type="button"
-                  class="btn size-9 min-h-0 px-0"
-                  aria-label="Un bot de moins"
-                  :disabled="bots <= MIN_SOLO_BOTS"
-                  @click="bots--"
-                >
-                  <Minus :size="16" :stroke-width="3" />
-                </button>
-                <output
-                  class="w-6 text-center font-display text-2xl font-bold"
-                  aria-live="polite"
-                  >{{ bots }}</output
-                >
-                <button
-                  type="button"
-                  class="btn size-9 min-h-0 px-0"
-                  aria-label="Un bot de plus"
-                  :disabled="bots >= MAX_SOLO_BOTS"
-                  @click="bots++"
-                >
-                  <Plus :size="16" :stroke-width="3" />
-                </button>
-              </div>
-            </div>
-            <ul class="mt-3 flex flex-wrap gap-1.5" aria-hidden="true">
-              <li
-                v-for="i in MAX_SOLO_BOTS"
-                :key="i"
-                class="grid size-8 place-items-center rounded-lg border-2 transition-all duration-200 ease-(--ease-spring)"
-                :class="
-                  i <= bots
-                    ? [BOT_COLORS[i - 1], 'border-ink shadow-sm', i % 2 ? '-rotate-6' : 'rotate-6']
-                    : 'scale-90 border-dashed border-ink/30'
-                "
-              >
-                <Bot v-if="i <= bots" :size="16" :stroke-width="2.4" />
-              </li>
-            </ul>
-            <p class="mt-2 text-xs font-medium text-ink-soft">
-              {{ bots + 1 }} joueurs autour de la table, vous compris.
-            </p>
-          </div>
-          <button
-            type="button"
-            class="btn-primary mt-auto"
-            :disabled="disabled"
-            @click="intent = 'solo'"
-          >
-            Jouer en solo <ArrowRight :size="18" :stroke-width="2.6" />
-          </button>
-        </article>
-
-        <article
-          class="panel-lg flex min-w-0 flex-col gap-5 rounded-3xl p-6 transition-transform duration-200 ease-(--ease-spring) md:rotate-1 md:hover:rotate-0"
-        >
-          <div class="flex items-center justify-between gap-3">
-            <span
-              class="grid size-12 rotate-6 place-items-center rounded-2xl border-3 border-ink bg-coral shadow-sm"
-              ><Users :size="24" :stroke-width="2.4"
-            /></span>
-            <span class="eyebrow">De 2 à 8 joueurs</span>
-          </div>
-          <div>
-            <h3 class="font-display text-3xl font-bold">Entre amis</h3>
-            <p class="mt-1 text-ink-soft">
-              Une table privée, un code à quatre caractères à partager.
-            </p>
-          </div>
-          <button type="button" class="btn-go" :disabled="disabled" @click="intent = 'online'">
-            Créer une table <Plus :size="18" :stroke-width="2.6" />
-          </button>
-          <div
-            class="flex items-center gap-3 text-xs font-semibold text-ink-soft"
-            aria-hidden="true"
-          >
-            <span class="h-0.5 flex-1 bg-ink/15" /> ou <span class="h-0.5 flex-1 bg-ink/15" />
-          </div>
-          <form class="mt-auto flex gap-2" @submit.prevent="intent = 'join'">
-            <label class="sr-only" for="room-code">Code du salon</label>
-            <input
-              id="room-code"
-              v-model="code"
-              class="min-w-0 flex-1 rounded-full border-3 border-ink bg-paper px-4 font-display text-base font-semibold tracking-[0.25em] uppercase shadow-sm placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:normal-case focus:bg-banana-soft focus:outline-none"
-              size="8"
-              maxlength="4"
-              pattern="[A-Fa-f0-9]{4}"
-              placeholder="Code du salon"
-              autocomplete="off"
-              required
-            />
-            <button type="submit" class="btn-ghost" :disabled="disabled || code.length !== 4">
-              Rejoindre <ArrowRight :size="16" :stroke-width="2.6" />
+  <header class="wall on-wall">
+    <div class="inner top">
+      <TopBar />
+      <div class="scene">
+        <div class="hero">
+          <h1>Le Président</h1>
+          <p>Premier sorti, président.<br />Dernier sorti, trou du cul.</p>
+          <div class="tabs" role="tablist" aria-label="Mode de jeu">
+            <button
+              v-for="[key, label] in [
+                ['solo', 'Solo'],
+                ['friends', 'Entre amis'],
+              ] as const"
+              :key="key"
+              type="button"
+              role="tab"
+              :aria-selected="mode === key"
+              @click="mode = key"
+            >
+              {{ label }}
             </button>
-          </form>
-        </article>
+          </div>
+        </div>
+        <div class="gallery">
+          <div class="you">
+            <PortraitFrame :animal="animals[0]!" role="president" lit />
+            <strong>{{ name.trim() || 'Vous' }}</strong>
+          </div>
+          <TransitionGroup name="hang" tag="div" class="others" aria-hidden="true">
+            <template v-if="mode === 'solo'">
+              <div v-for="i in bots" :key="i">
+                <PortraitFrame :animal="animals[i]!" />
+                <span>{{ BOTS[i - 1] }}</span>
+              </div>
+            </template>
+            <template v-else>
+              <div v-for="i in MAX_PLAYERS - 1" :key="`free-${i}`"><PortraitFrame /></div>
+            </template>
+          </TransitionGroup>
+        </div>
       </div>
-    </section>
+    </div>
+  </header>
 
-    <ModalDialog v-if="intent" :title="titles[intent]" @close="intent = null">
-      <form class="space-y-4" @submit.prevent="submit">
-        <label class="block font-display font-semibold" for="player-name">Votre pseudo</label>
+  <main class="cloth">
+    <div class="inner setting">
+      <SalonCat class="cat" />
+      <label class="pseudo">
+        <span class="label">Votre pseudo</span>
         <input
-          id="player-name"
+          ref="nameInput"
           v-model="name"
-          class="w-full rounded-2xl border-3 border-ink bg-paper px-4 py-3 text-base font-medium shadow-sm focus:bg-banana-soft focus:outline-none"
+          class="input"
           :maxlength="NAME_MAX_LENGTH"
           autocomplete="nickname"
           :readonly="profile !== null"
-          required
+          :aria-invalid="missing === 'name'"
+          @input="missing = null"
+          @keydown.enter="mode === 'solo' ? solo() : invited ? join() : create()"
         />
-        <p class="text-sm font-medium">
-          <template v-if="profile">
-            Profil connecté ✓ · <a class="underline" :href="PROFILE_PAGE">Mon profil</a>
-          </template>
-          <template v-else>
-            Pseudo libre · <a class="underline" :href="PROFILE_PAGE">Réserver mon pseudo</a>
-          </template>
-        </p>
-        <p
-          v-if="store.error"
-          class="rounded-xl border-2 border-ink bg-coral/40 px-3 py-2 text-sm font-medium"
-          role="alert"
+        <strong v-if="missing === 'name'" class="help bad" role="alert"
+          >Il faut un nom à graver sous votre portrait.</strong
         >
-          {{ store.error }}
-        </p>
-        <button type="submit" class="btn-primary w-full" :disabled="disabled || !name.trim()">
-          {{ intent === 'join' ? 'Prendre place' : 'C’est parti' }}
-          <ArrowRight :size="18" :stroke-width="2.6" />
-        </button>
-      </form>
-    </ModalDialog>
+        <span v-else-if="profile" class="help"
+          >Vous jouez avec votre profil. <a :href="PROFILE_PAGE">Mon profil</a></span
+        >
+        <span v-else class="help"
+          >N’importe lequel. <a :href="PROFILE_PAGE">Réserver le mien</a></span
+        >
+      </label>
 
-    <p v-if="install.canPrompt || install.ios" class="mt-6 text-center">
-      <button type="button" class="btn-ghost" @click="installApp">Installer l’appli</button>
-      <span v-if="iosHint && install.ios" role="status" class="mt-2 block text-sm font-medium">
-        Touche « Partager » puis « Sur l’écran d’accueil ».
+      <p v-if="store.error" class="error" role="alert">{{ store.error }}</p>
+
+      <div v-if="mode === 'solo'" class="solo">
+        <div class="stepper">
+          <button
+            type="button"
+            class="btn"
+            aria-label="Un bot de moins"
+            :disabled="bots <= MIN_SOLO_BOTS"
+            @click="bots--"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path stroke="currentColor" stroke-width="3" d="M4 12h16" />
+            </svg>
+          </button>
+          <output aria-live="polite">{{ bots }} adversaires</output>
+          <button
+            type="button"
+            class="btn"
+            aria-label="Un bot de plus"
+            :disabled="bots >= MAX_SOLO_BOTS"
+            @click="bots++"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path stroke="currentColor" stroke-width="3" d="M4 12h16M12 4v16" />
+            </svg>
+          </button>
+        </div>
+        <button type="button" class="btn btn-main go" :disabled="disabled" @click="solo">
+          Jouer en solo
+        </button>
+      </div>
+
+      <div v-else class="friends" :class="{ invited }">
+        <section>
+          <h2>Ouvrir une table</h2>
+          <p>De 2 à {{ MAX_PLAYERS }} joueurs. Vous envoyez le lien à vos amis.</p>
+          <button
+            type="button"
+            class="btn"
+            :class="{ 'btn-main': !invited }"
+            :disabled="disabled"
+            @click="create"
+          >
+            Créer une table
+          </button>
+        </section>
+        <form @submit.prevent="join">
+          <h2>Rejoindre des amis</h2>
+          <label>
+            <span class="label">Code de la table</span>
+            <input
+              ref="codeInput"
+              v-model="code"
+              class="input code"
+              maxlength="4"
+              placeholder="A1B2"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              :aria-invalid="missing === 'code'"
+              @input="missing = null"
+            />
+            <strong v-if="missing === 'code'" class="help bad" role="alert"
+              >Le code fait quatre caractères, comme A1B2.</strong
+            >
+          </label>
+          <button type="submit" class="btn" :class="{ 'btn-main': invited }" :disabled="disabled">
+            Rejoindre
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <footer>
+      <span v-if="install.canPrompt || install.ios">
+        <button type="button" class="btn" @click="installApp">Installer l’appli</button>
+        <span v-if="iosHint && install.ios" role="status" class="ios"
+          >Touchez « Partager » puis « Sur l’écran d’accueil ».</span
+        >
       </span>
-    </p>
+      <ReportButton game="president" phase="home" />
+    </footer>
   </main>
 </template>
+
+<style scoped>
+.top {
+  padding-top: max(16px, env(safe-area-inset-top));
+}
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 40px;
+  align-items: center;
+  min-height: 430px;
+  padding: 14px 0 44px;
+}
+.hero {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+h1 {
+  color: var(--light);
+  font-size: clamp(3.4rem, 7.6vw, 6rem);
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+}
+.hero p {
+  font-size: 1.25rem;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tabs button {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--wall-soft);
+  font-weight: 650;
+}
+.tabs button:hover {
+  background: var(--wall-hover);
+}
+.tabs [aria-selected='true'] {
+  background: var(--light);
+  color: var(--ink);
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.38fr);
+  gap: 28px;
+  align-items: center;
+}
+.you,
+.others > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.you strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.others {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+.others > div {
+  color: var(--on-wall-muted);
+  font-size: 0.95rem;
+}
+.hang-enter-active {
+  transition:
+    translate 0.35s cubic-bezier(0.3, 1.6, 0.5, 1),
+    opacity 0.2s;
+}
+.hang-enter-from {
+  translate: 0 -30px;
+  opacity: 0;
+}
+.hang-leave-active {
+  display: none;
+}
+
+.setting {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px 48px;
+  align-items: start;
+  padding-block: 44px 28px;
+}
+.cat {
+  position: absolute;
+  right: 20px;
+  bottom: calc(100% + 18px);
+  width: 78px;
+}
+.help {
+  display: block;
+  min-height: 1.5em;
+  margin-top: 6px;
+  color: var(--on-cloth-muted);
+  line-height: 1.5;
+}
+.bad {
+  color: #ffc9bc;
+}
+.error {
+  grid-column: 1 / -1;
+  order: -1;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--bad);
+  color: #fff;
+  font-weight: 600;
+}
+.solo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  margin-top: 30px;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stepper .btn {
+  width: 48px;
+  padding: 0;
+}
+.stepper output {
+  min-width: 118px;
+  font-weight: 650;
+  text-align: center;
+}
+.go {
+  flex: 1 1 200px;
+  font-size: 1.1rem;
+}
+.friends {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 48px;
+}
+.friends section,
+.friends form {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.friends h2 {
+  font-size: 1.5rem;
+}
+.invited form {
+  order: -1;
+}
+.code {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 24px;
+  margin-top: auto;
+  padding: 0 16px max(12px, env(safe-area-inset-bottom));
+}
+.ios {
+  margin-left: 12px;
+}
+
+@media (max-width: 900px) {
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    min-height: 0;
+    padding: 24px 0 30px;
+  }
+  .gallery {
+    max-width: 560px;
+  }
+}
+@media (max-width: 700px) {
+  .gallery {
+    gap: 16px;
+  }
+  .others {
+    gap: 8px 10px;
+  }
+  .others span {
+    font-size: 0.875rem;
+  }
+  .setting,
+  .friends {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setting {
+    padding-top: 26px;
+  }
+  .solo {
+    margin-top: 0;
+  }
+  .stepper {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+  .cat {
+    display: none;
+  }
+}
+</style>
